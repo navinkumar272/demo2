@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Camera Test</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #000;
+        font-family: system-ui;
+        color: #fff;
+      }
+      #video {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        object-fit: cover;
+        background: #000;
+      }
+      #bar {
+        position: fixed;
+        top: 10px;
+        left: 10px;
+        display: flex;
+        gap: 8px;
+      }
+      button {
+        padding: 8px 12px;
+        border-radius: 6px;
+        border: 1px solid #444;
+        background: #2c2f3a;
+        color: #fff;
+      }
+      #msg {
+        position: fixed;
+        bottom: 12px;
+        left: 12px;
+        background: rgba(0, 0, 0, 0.7);
+        padding: 8px 10px;
+        border-radius: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <video id="video" autoplay playsinline muted></video>
+    <div id="bar">
+      <button id="start">Start Camera</button>
+      <button id="stop">Stop Camera</button>
+    </div>
+    <div id="msg">Status: ready</div>
+    <script>
+      const video = document.getElementById('video');
+      const msg = document.getElementById('msg');
+      const startBtn = document.getElementById('start');
+      const stopBtn = document.getElementById('stop');
+      let stream = null;
+
+      startBtn.onclick = async () => {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' } },
+            audio: false,
+          });
+          video.srcObject = stream;
+          await video.play();
+          msg.textContent = 'Status: ✅ Camera started';
+        } catch (e) {
+          console.error(e);
+          msg.textContent =
+            'Status: ❌ Camera failed (permission denied or unsupported)';
+          alert(
+            'Camera permission denied. Go to Chrome → Site settings → Camera → Allow for this site.'
+          );
+        }
+      };
+      stopBtn.onclick = () => {
+        if (stream) {
+          stream.getTracks().forEach((t) => t.stop());
+          video.srcObject = null;
+          stream = null;
+          msg.textContent = 'Status: ⏹️ Camera stopped';
+        }
+      };
+    </script>
+  </body>
+</html>

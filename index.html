@@ -1,0 +1,52 @@
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>React + Three – XR POC</title>
+    <style>
+      :root { color-scheme: dark; }
+      html, body, #root { height: 100%; margin: 0; background: #202025; }
+      #toolbar {
+        position: fixed; top: 10px; left: 10px; z-index: 30;
+        display: flex; gap: 8px;
+      }
+      button {
+        padding: 8px 12px; border-radius: 6px; border: 1px solid #444;
+        background: #2c2f3a; color: #fff; cursor: pointer;
+      }
+      button.active { background: #3d4252; }
+      #infoPanel {
+        position: fixed; left: 12px; bottom: 12px; z-index: 30;
+        background: rgba(0,0,0,0.7); color: #fff;
+        padding: 10px 12px; border-radius: 8px; max-width: 75vw;
+        font-family: system-ui, sans-serif; white-space: pre-line;
+      }
+      #touchOverlay { position: fixed; inset: 0; z-index: 25; }
+      #cameraFeed {
+        position: fixed; inset: 0; z-index: 0;
+        width: 100vw; height: 100vh; object-fit: cover;
+        background: #000; display: none; /* shown only in fallback mode */
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Camera fallback video (behind the canvas) -->
+    <video id="cameraFeed" autoplay playsinline muted></video>
+
+    <div id="root"></div>
+
+    <div id="toolbar">
+      <button id="btnBasic" class="active">Basic 3D</button>
+      <button id="btnAR">AR mode</button>
+    </div>
+    <div id="infoPanel">Tap the object to see properties.</div>
+    <div id="touchOverlay"></div>
+    /src/main.jsx</script>
+  </body>
+</html>
+

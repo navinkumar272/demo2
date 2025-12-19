@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>WebXR AR Test (with fallback)</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #202025;
+      }
+      #video {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        object-fit: cover;
+        background: #000;
+        display: none;
+        z-index: 0;
+      }
+      canvas {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        display: block;
+        z-index: 10;
+      }
+      #msg {
+        position: fixed;
+        top: 10px;
+        right: 10px;
+        z-index: 30;
+        background: rgba(0, 0, 0, 0.6);
+        color: #fff;
+        padding: 8px 10px;
+        border-radius: 8px;
+        font-family: system-ui;
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <video id="video" autoplay playsinline muted></video>
+    <div id="msg">Booting…</div>
+    <script type="module">
+      import * as THREE from 'https://unpkg.com/three@0.161.0/build/three.module.js';
+      import { ARButton } from 'https://unpkg.com/three@0.161.0/examples/jsm/webxr/ARButton.js';
+
+      const msg = document.getElementById('msg');
+      const video = document.getElementById('video');
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(
+        70,
+        innerWidth / innerHeight,
+        0.01,
+        100
+      );
+      camera.position.set(0, 0, 1.5);
+      const renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+      });
+      renderer.setSize(innerWidth, innerHeight);
+      document.body.appendChild(renderer.domElement);
+
+      const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1.0);
+      hemi.position.set(0, 1, 0);
+      scene.add(hemi);
+      const dir = new THREE.DirectionalLight(0xffffff, 0.9);
+      dir.position.set(0.5, 1, 0.5);
+      scene.add(dir);
+
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(0.25, 0.25, 0.25),
+        new THREE.MeshStandardMaterial({ color: 0x4287f5 })
+      );
+      box.visible = false;
+      scene.add(box);
+
+      const reticle = new THREE.Mesh(
+        new THREE.RingGeometry(0.09, 0.1, 32).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color: 0x00ff99 })
+      );
+      reticle.matrixAutoUpdate = false;
+      reticle.visible = false;
+      scene.add(reticle);
+
+      let xrRefSpace = null,
+        hitTestSource = null;
+
+      async function supportsWebXRAR() {
+        if (!isSecureContext) return false;
+        if (!('xr' in navigator)) return false;
+        try {
+          return !!(await navigator.xr.isSessionSupported('immersive-ar'));
+        } catch {
+          return false;
+        }
+      }
+
+      async function startWebXR() {
+        renderer.xr.enabled = true;
+        document.body.appendChild(
+          ARButton.createButton(renderer, { requiredFeatures: ['hit-test'] })
+        );
+        renderer.xr.addEventListener('sessionstart', async () => {
+          const session = renderer.xr.getSession();
+          try {
+            xrRefSpace = await session.requestReferenceSpace('local');
+            const viewerSpace = await session.requestReferenceSpace('viewer');
+            hitTestSource = await session.requestHitTestSource({
+              space: viewerSpace,
+            });
+            msg.textContent =
+              '✅ WebXR AR started. Move phone to find a surface.';
+          } catch (e) {
+            console.error(e);
+            msg.textContent = '❌ Hit-test failed. Try camera fallback.';
+          }
+          session.addEventListener('end', () => {
+            hitTestSource = null;
+            xrRefSpace = null;
+            reticle.visible = false;
+            msg.textContent = 'ℹ️ WebXR session ended.';
+          });
+        });
+      }
+
+      async function startCameraFallback() {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' } },
+            audio: false,
+          });
+          video.srcObject = stream;
+          await video.play();
+          video.style.display = 'block';
+          scene.background = null; // transparent canvas over video
+          box.visible = true;
+          box.position.set(0, 0, -0.6);
+          msg.textContent = '✅ Camera fallback active. Tap to place the box.';
+
+          const raycaster = new THREE.Raycaster();
+          const mouse = new THREE.Vector2();
+          function place(event) {
+            const touch = event.touches?.[0];
+            const clientX = touch ? touch.clientX : event.clientX;
+            const clientY = touch ? touch.clientY : event.clientY;
+            const rect = renderer.domElement.getBoundingClientRect();
+            mouse.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+            mouse.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+            const pos = new THREE.Vector3();
+            raycaster.ray.at(0.6, pos);
+            box.position.copy(pos);
+            box.lookAt(camera.position);
+          }
+          addEventListener('touchstart', place, { passive: true });
+          addEventListener('click', place);
+        } catch (e) {
+          console.error(e);
+          msg.textContent =
+            '❌ Camera permission denied or unavailable. Chrome → Site settings → Camera → Allow for this site.';
+        }
+      }
+
+      if (await supportsWebXRAR()) {
+        await startWebXR();
+      } else {
+        await startCameraFallback();
+      }
+
+      const clock = new THREE.Clock();
+      function animate() {
+        const dt = clock.getDelta();
+        renderer.render(scene, camera);
+        const frame = renderer.xr.getFrame?.();
+        if (frame && hitTestSource && xrRefSpace) {
+          const results = frame.getHitTestResults(hitTestSource);
+          if (results.length) {
+            const pose = results[0].getPose(xrRefSpace);
+            if (pose) {
+              reticle.visible = true;
+              reticle.matrix.fromArray(pose.transform.matrix);
+              if (!box.visible) {
+                box.visible = true;
+                box.position.setFromMatrixPosition(reticle.matrix);
+                box.quaternion.setFromRotationMatrix(reticle.matrix);
+              }
+            }
+          } else {
+            reticle.visible = false;
+          }
+        }
+        requestAnimationFrame(animate);
+      }
+      requestAnimationFrame(animate);
+
+      addEventListener('resize', () => {
+        camera.aspect = innerWidth / innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(innerWidth, innerHeight);
+      });
+    </script>
+  </body>
+</html>

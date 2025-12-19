@@ -1,0 +1,20 @@
+{
+  "name": "react-webxr-ar-poc",
+  "version": "0.0.2",
+  "private": true,
+  "scripts": {
+    "start": "vite",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "0.161.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  },
+  "devDependencies": {
+    "vite": "^5.0.0",
+    "@vitejs/plugin-react-swc": "^3.5.0"
+  }
+}
